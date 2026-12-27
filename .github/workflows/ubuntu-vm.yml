@@ -46,19 +46,20 @@ jobs:
           PY
           echo "sshd is serving SSH on 127.0.0.1:2222"
 
-          # localhost.run tunnel: public <addr>.lhr.life port 22 -> local sshd 2222
+          # Pinggy TCP tunnel: public tcp://...run.pinggy-free.link:<port> -> local sshd 2222
           setsid ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             -o ServerAliveInterval=20 -o ExitOnForwardFailure=yes \
-            -R 80:localhost:2222 nokey@localhost.run > /tmp/lhrun.log 2>&1 < /dev/null &
-          sleep 6
-          cat /tmp/lhrun.log | head -40
-          echo '--- ss ---'; ss -ltnp | head -20 || true
-          ADDR="$(grep -oE '[a-z0-9.-]+\.lhr\.life' /tmp/lhrun.log | head -1 || true)"
+            -p 443 -R 0:localhost:2222 tcp@a.pinggy.io > /tmp/pinggy.log 2>&1 < /dev/null &
+          sleep 8
+          cat /tmp/pinggy.log | head -20
+          ADDR="$(grep -oE 'tcp://[A-Za-z0-9.-]+:[0-9]+' /tmp/pinggy.log | head -1 || true)"
           if [ -z "$ADDR" ]; then
-            echo "localhost.run did not return an address"; exit 1
+            echo "pinggy did not return a tcp address"; exit 1
           fi
-          echo "SSH_ENDPOINT=$ADDR"
-          BODY=$(printf 'Ubuntu VM is up.\n\nSSH: `ssh -p 22 runner@%s`  (yoki `ssh runner@%s`)\n\nAlive ~%s min.' "$ADDR" "$ADDR" "$DURATION_MIN")
+          HOSTPORT="${ADDR#tcp://}"
+          HOST="${HOSTPORT%:*}"; PORT="${HOSTPORT##*:}"
+          echo "SSH_ENDPOINT=$HOST $PORT"
+          BODY=$(printf 'Ubuntu VM is up.\n\nSSH: `ssh -p %s runner@%s`\n\nAlive ~%s min.' "$PORT" "$HOST" "$DURATION_MIN")
           curl -sS -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
