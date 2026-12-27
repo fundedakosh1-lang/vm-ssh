@@ -25,6 +25,9 @@ jobs:
 
           mkdir -p ~/.ssh
           echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP1kucUA5yZcGi8ipuXgyokpivgHc62T/pdmd4jr/oal modal-sandbox" >> ~/.ssh/authorized_keys
+          cat <<'KEYS' >> ~/.ssh/authorized_keys
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKWdqEC1U0QhhJfnSVjnwo8LYjZ809fPnybd7PkjkDFs arch-to-prized
+KEYS
           chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
 
           sudo mkdir -p /run/sshd
