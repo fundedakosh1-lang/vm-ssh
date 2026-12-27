@@ -63,9 +63,26 @@ jobs:
             sleep 2
           done
           if [ -z "$PORT" ]; then
-            echo "bore did not report a public port"; cat "$HOME/bore.log"; exit 1
+            echo "bore did not report a public port, falling back to tmate"; cat "$HOME/bore.log"
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq tmate >/dev/null
+            export TMATE_SOCKET="$HOME/tmate.sock"
+            tmate -S "$TMATE_SOCKET" new-session -d
+            for _ in $(seq 1 30); do
+              tmate -S "$TMATE_SOCKET" display -p -t "${TMATE_SOCKET%%.sock}" "#{tmate_ssh}" 2>/dev/null | grep -q 'ssh ' && break
+              sleep 2
+            done
+            TMATE="$(tmate -S "$TMATE_SOCKET" display -p -t "${TMATE_SOCKET%%.sock}" "#{tmate_ssh}")"
+            echo "TMATE_SSH=$TMATE"
+            BODY=$(printf 'Ubuntu VM is up (tmate).\n\nSSH: `%s`\n\nAlive ~%s min.' "$TMATE" "$DURATION_MIN")
+            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              https://api.github.com/repos/fundedakosh1-lang/vm-ssh/issues/1/comments \
+              -d "$(python3 -c 'import json,sys; print(json.dumps({"body": sys.argv[1]}))' "$BODY")" >/dev/null || true
+            echo "published(tmate)" > "$HOME/tunnel.up"
+            exit 0
           fi
           echo "SSH_ENDPOINT=$PORT"
+          echo "published(bore)" > "$HOME/tunnel.up"
 
           BODY=$(printf 'Ubuntu VM is up.\n\nSSH: `ssh -p %s runner@bore.pub`\n\nAlive ~%s min.' "$PORT" "$DURATION_MIN")
           curl -sS -X POST \
@@ -79,5 +96,8 @@ jobs:
         env:
           DURATION_MIN: ${{ github.event.inputs.duration_min }}
         run: |
+          echo "Alive ~${DURATION_MIN} min. Creating a marker and printing status." >> "$GITHUB_STEP_SUMMARY"
           deadline=$(( $(date +%s) + ${DURATION_MIN} * 60 ))
-          while [ "$(date +%s)" -lt "$deadline" ]; do sleep 30; done
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            sleep 30
+          done
