@@ -51,7 +51,8 @@ jobs:
             -o ServerAliveInterval=20 -o ExitOnForwardFailure=yes \
             -R 80:localhost:2222 nokey@localhost.run > /tmp/lhrun.log 2>&1 < /dev/null &
           sleep 6
-          cat /tmp/lhrun.log | head -20
+          cat /tmp/lhrun.log | head -40
+          echo '--- ss ---'; ss -ltnp | head -20 || true
           ADDR="$(grep -oE '[a-z0-9.-]+\.lhr\.life' /tmp/lhrun.log | head -1 || true)"
           if [ -z "$ADDR" ]; then
             echo "localhost.run did not return an address"; exit 1
